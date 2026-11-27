@@ -33,7 +33,7 @@ im_co <- readxl::read_xlsx(path = path, sheet = "im_co")
 im_hc <- readxl::read_xlsx(path = path, sheet = "im_hc")
 im_nox <- readxl::read_xlsx(path = path, sheet = "im_nox")
 im_pm <- readxl::read_xlsx(path = path, sheet = "im_pm25")
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 month <- 6
 agemax <- 40
 provincia <- "QU"
@@ -41,13 +41,26 @@ col_region <- "UF" # esta columna debe estar presente en fuel y met
 scale <- "none"
 theme <- "black" # dark clean ing
 delete_directories <- FALSE
+
+# 2025 fleet: the 2025 model-year registrations were incomplete when the data
+# was collected, so the 2024 cohort is used for the 2025 model year (as in the
+# 2024-2025 inventory). config.R then keeps the `agemax` newest model years.
+if (year == 2025) {
+  vc <- setdiff(names(veh), "Year")
+  veh[veh$Year == year, vc] <- veh[veh$Year == (year - 1), vc]
+}
+
 source("config/config.R", encoding = "UTF-8")
 rm(list = ls())
 gc()
 
 # 1) Network ####
 print("Network")
-net <- st_read("network/net_sumo_v2.gpkg")
+# SUMO network of the DMQ (149 218 links). It is not in the repository: see
+# LEEME.md. network/synthetic_quito.gpkg has the same columns for a quick test.
+net_file <- "network/net_sumo_v2.gpkg"
+if (!file.exists(net_file)) stop(net_file, " not found: see LEEME.md")
+net <- st_read(net_file)
 #net <- net[1:100, ]
 crs <- 31986
 categories <- c(
@@ -73,7 +86,7 @@ metadata <- readRDS("config/metadata.rds")
 categories <- c("pc", "lcv", "trucks", "bus", "mc") # in network/net.gpkg
 veh <- readRDS("config/fleet_age.rds")
 verbose <- FALSE
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 theme <- "black" # dark clean ink
 k_D <- 1
 k_G <- 1
@@ -100,7 +113,7 @@ euro <- readRDS("config/euro.rds")
 tech <- readRDS("config/tech.rds")
 speed <- readRDS("network/speed.rds")
 verbose <- FALSE
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 remove_fuel <- c("ELEC", "HY")
 
 # fuel calibration with fuel consumption data
@@ -126,8 +139,8 @@ euro <- readRDS("config/euro.rds")
 tech <- readRDS("config/tech.rds")
 fuel_spec <- readRDS("config/fuel_spec.rds")
 verbose <- FALSE
-year <- 2024
-nt <- 32 # check_nt() / 2
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
+nt <- min(32, check_nt()) # OpenMP threads (does not change the results)
 remove_fuel <- c("ELEC", "HY", "GLP")
 
 IM <- FALSE
@@ -155,7 +168,8 @@ pol <- c(
   "NMHC",
   "HC",
   "NO",
-  "NO2"
+  "NO2",
+  "CO2"
 )
 source("scripts/cold_start_eea.R", encoding = "UTF-8")
 rm(list = ls())
@@ -175,7 +189,7 @@ tfs <- readRDS("config/tfs.rds")
 tech <- readRDS("config/tech.rds")
 fuel_spec <- readRDS("config/fuel_spec.rds")
 verbose <- FALSE
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 source("scripts/evaporatives_eea.R", encoding = "UTF-8")
 rm(list = ls())
 gc()
@@ -217,8 +231,8 @@ tech <- readRDS("config/tech.rds")
 fuel_spec <- readRDS("config/fuel_spec.rds")
 tfs <- readRDS("config/tfs.rds")
 verbose <- FALSE
-year <- 2024
-nt <- 32 # check_nt() / 2
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
+nt <- min(32, check_nt()) # OpenMP threads (does not change the results)
 source("scripts/wear_eea.R", encoding = "UTF-8")
 rm(list = ls())
 gc()
@@ -230,12 +244,14 @@ language <- "spanish" # english spanish portuguese
 net <- readRDS("network/net.rds")
 tfs <- readRDS("config/tfs.rds")
 # g <- make_grid(net, width = 1000)
+# WRF domain 4 (141 x 141 cells): not in the repository, see LEEME.md
+if (!file.exists("wrf/wrfinput_d04")) stop("wrf/wrfinput_d04 not found: see LEEME.md")
 g <- eixport::wrf_grid("wrf/wrfinput_d04")
 factor_emi <- 365 / (nrow(tfs) / 24) # hourly to annual
 # Number of lat points 141
 # Number of lon points 141
 crs <- 31986
-years <- 2024
+years <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 source("scripts/post.R", encoding = "UTF-8")
 rm(list = ls())
 gc()
@@ -243,7 +259,7 @@ gc()
 # NetCDF ####
 print("netcdf")
 language <- "spanish" # english spanish portuguese
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 source("scripts/nc.R", encoding = "UTF-8")
 rm(list = ls())
 gc()
@@ -256,7 +272,7 @@ tfs <- readRDS("config/tfs.rds")
 veh <- readRDS("config/fleet_age.rds")
 
 pol <- c("CO", "NMHC_EXHAUST_G", "NO", "NO2", "PM2.5")
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 factor_emi <- 365 / (nrow(tfs) / 24) # hourly to annual
 hours <- 8
 bg <- "white"

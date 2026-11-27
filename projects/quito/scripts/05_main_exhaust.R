@@ -20,8 +20,8 @@ euro <- readRDS("config/euro.rds")
 tech <- readRDS("config/tech.rds")
 fuel_spec <- readRDS("config/fuel_spec.rds")
 verbose <- FALSE
-year <- 2024
-nt <- 32 # check_nt() / 2
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
+nt <- min(32, check_nt()) # OpenMP threads (does not change the results)
 remove_fuel <- c("ELEC", "HY", "GLP")
 
 IM <- FALSE
@@ -49,7 +49,8 @@ pol <- c(
   "NMHC",
   "HC",
   "NO",
-  "NO2"
+  "NO2",
+  "CO2"
 )
 source("scripts/cold_start_eea.R", encoding = "UTF-8")
 rm(list = ls())

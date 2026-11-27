@@ -66,10 +66,13 @@ for (i in seq_along(metadata$vehicles)) {
 #
 # calculate proportion in PC
 #
-# taxis have their own flow in the network (net$taxi): the shares are
-# computed within cars and within taxis, and each group takes its own flow.
-# Without a `taxi` column, cars and taxis share net$pc as before.
-taxi_flow <- "taxi" %in% names(net) && length(n_TAXI) > 0
+# Taxis: by default (option quito.taxi_network_flow = FALSE, as in the
+# 2024-2025 inventory) cars and taxis share net$pc and the shares are computed
+# over all PC and TAXI types. With options(quito.taxi_network_flow = TRUE) and a
+# `taxi` column in the network, taxis take net$taxi and the shares are computed
+# within cars and within taxis.
+taxi_flow <- isTRUE(getOption("quito.taxi_network_flow", FALSE)) &&
+  "taxi" %in% names(net) && length(n_TAXI) > 0
 is_taxi <- n_PC %in% n_TAXI
 lapply(seq_along(n_PC), function(i) {
   grp <- if (taxi_flow) n_PC[is_taxi == is_taxi[i]] else n_PC
@@ -389,6 +392,7 @@ if(ispeed) {
     
   }
   saveRDS(df, "network/speed.rds")
+  speed <- df
   
   dfs <- netspeed(
     q = ft, 

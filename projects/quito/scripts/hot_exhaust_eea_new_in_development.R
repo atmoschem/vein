@@ -15,38 +15,11 @@ metadata_original <- metadata
 metadata <- metadata[!metadata$fuel %in% remove_fuel, ]
 
 # fuel correction ####
-euros <- c("PRE", "I", "II", "III", "IV", "V", "VI", "VIc") 
+source("scripts/fuel_correction.R", encoding = "UTF-8")
 
-fc <- as.list(fuel_spec$value)
-names(fc) <- paste0(fuel_spec$fuel, "_", fuel_spec$parameter)
-
-fuel_corr(
-  euro = euros, 
-  g = c(e100 = fc$G_e100, 
-        aro = fc$G_aro, 
-        o2 = fc$G_o2, 
-        e150 = fc$G_e150, 
-        olefin = fc$G_olefin, 
-        s = fc$G_s),
-  d = c(den = fc$D_den,
-        pah = fc$D_pah,
-        cn = fc$D_cn,
-        t95 = fc$D_t95,
-        s = fc$D_s)
-  
-) -> fcorr
-
-names(fcorr)[3:4] <- c("veh", "pol")
-cov1 <- fcorr[pol == "COV"]
-cov1$pol <- "HC"
-cov2 <- fcorr[pol == "COV"]
-cov2$pol <- "NMHC"
-no1 <- fcorr[pol == "NOx"]
-no1$pol <- "NO"
-no2 <- fcorr[pol == "NOx"]
-no2$pol <- "NO2"
-
-fcorr <- rbind(fcorr, cov1, cov2, no1, no2)
+metadata$v_eea_old_fuel <- ifelse(metadata$v_eea_old %in% c("PC", "LCV", "Motorcycle"),
+                                  paste0("LDV", metadata$fuel_eea_old),
+                                  "HDV")
 
 
 metadata$Category_EEA <- ifelse(metadata$v_eea_old %in% c("PC", "LCV", "Motorcycle"),
@@ -74,20 +47,20 @@ for (i in seq_along(metadata$vehicles)) {
   for (j in seq_along(pol)) {
     cat(pol[j], " ")
     
-    # local names that are not columns of fcorr (data.table scoping)
+    # local copies: inside fcorr[...] the names `veh` and `pol` are columns
     pj <- pol[j]
     vj <- metadata$v_eea_old_fuel[i]
-    f_fcorr <- fcorr[veh == vj & pol == pj]
+    f_fcorr <- fcorr[vehpol == paste0(vj, ".", pj)]
     
     
-    # deterioration factor, one per age (scripts/deterioration.R)
+    # deterioration factor, applied per age column (scripts/deterioration.R)
     efdet <- det_factor(
-      p = pol[j],
-      family = metadata$family[i],
-      fuel = metadata$fuel_eea_old[i],
+      pol = pj,
       cc = metadata$cc_eea_old[i],
-      eu = cate[1:ncol(veh)],
-      km = cumsum(mileage[[metadata$vehicles[i]]])[1:ncol(veh)]
+      cate = cate[1:ncol(veh)],
+      km = cumsum(mileage[[metadata$vehicles[i]]]),
+      apply = metadata$v_eea_old[i] %in% det_veh &
+        metadata$fuel_eea_old[i] %in% det_fuel
     )
     # applied across the age columns; `veh` itself is not modified
     veh_j <- apply_det(veh, efdet)

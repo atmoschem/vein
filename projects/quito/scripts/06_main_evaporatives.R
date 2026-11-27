@@ -20,7 +20,7 @@ tfs <- readRDS("config/tfs.rds")
 tech <- readRDS("config/tech.rds")
 fuel_spec <- readRDS("config/fuel_spec.rds")
 verbose <- FALSE
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 source("scripts/evaporatives_eea.R", encoding = "UTF-8")
 rm(list = ls())
 gc()

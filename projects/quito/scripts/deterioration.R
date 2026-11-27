@@ -1,66 +1,50 @@
-# Deterioration factors (EMEP/EEA guidebook, vein::emis_det) ####
-# Sourced by scripts/hot_exhaust_eea.R and scripts/cold_start_eea.R.
+# Helpers for hot_exhaust_eea.R and cold_start_eea.R ####
 #
-# As in the EEA guidebook, deterioration applies only to petrol catalyst
-# light vehicles: fuel "G" (metadata$fuel_eea_old), family PC (taxis
-# included) or LCV, Euro I and later. Every other vehicle, Euro class and
-# pollutant gets factor 1.
-# emis_det covers CO, HC and NOx: NMHC uses the HC factor and NO/NO2 use the
-# NOx factor. CO2, FC and PM are not deteriorated.
+# Mileage deterioration (emis_det) follows the EEA degradation for gasoline
+# passenger cars and light commercial vehicles. It applies to CO, HC and NOx
+# and to the species computed from them (NMHC, NO, NO2), never to CO2, PM or
+# fuel consumption.
+#
+# emis_det() returns one factor per age, so it has to multiply each age column
+# of `veh` (links x ages). `veh * efdet` would recycle the factors down the
+# links instead. apply_det() works on a copy, so `veh` stays unchanged from one
+# pollutant to the next.
+#
+# CO2 is computed from fuel consumption by carbon balance (EEA):
+#   CO2 = 44.011 * FC / (12.011 + 1.008 * rH:C + 16 * rO:C), with rO:C = 0.
 
-det_pollutant <- function(p) {
-  switch(
-    p,
-    "CO" = "CO",
-    "HC" = "HC",
-    "NMHC" = "HC",
-    "NOx" = "NOx",
-    "NO" = "NOx",
-    "NO2" = "NOx",
-    NA_character_
-  )
-}
+det_pols <- c("CO", "HC", "NMHC", "NOx", "NO", "NO2")
+det_veh <- c("PC", "LCV") # metadata$v_eea_old
+det_fuel <- c("G") # metadata$fuel_eea_old
 
-# engine-size class for emis_det: passenger cars use their own class
-# (metadata$cc_eea_old); LCV (N1, "<3.5" or "N1-I/II/III") use the PC >2000
-# curves, the same substitution used for the cold-start ratios
-det_cc <- function(cc) {
-  if (cc %in% c("<=1400", "1400_2000", ">2000")) cc else ">2000"
-}
-
-# one factor per age; km = cumulative mileage by age (units km)
-det_factor <- function(p, family, fuel, cc, eu, km) {
-  out <- rep(1, length(eu))
-  po <- det_pollutant(p)
-  if (is.na(po) || !family %in% c("PC", "LCV") || !fuel %in% "G") {
-    return(out)
+det_factor <- function(pol, cc, cate, km, apply = TRUE) {
+  if (!apply || !pol %in% det_pols) {
+    return(1)
   }
-  tab <- tryCatch(
-    unique(vein:::sysdata$ldv_det$EURO),
-    error = function(e) c("I", "II", "III", "IV", "V", "VI", "VIc")
-  )
-  # Euro 6d/e and Euro 7 use the latest curve available
-  eu <- ifelse(eu %in% c("VId", "VII"), "VIc", eu)
-  eu_tab <- tab[match(eu, trimws(tab))]
-  ok <- !is.na(eu_tab) & eu != "PRE" # PRE: no catalyst, no deterioration
-  if (!any(ok)) {
-    return(out)
+  po <- if (pol %in% c("NOx", "NO", "NO2")) {
+    "NOx"
+  } else if (pol %in% c("HC", "NMHC")) {
+    "HC"
+  } else {
+    "CO"
   }
-  f <- emis_det(po = po, cc = det_cc(cc), eu = eu_tab[ok], km = km[ok])
-  out[ok] <- pmax(as.numeric(f), 1)
-  out
+  if (!cc %in% c("<=1400", "1400_2000", ">2000")) cc <- "<=1400"
+  km <- units::set_units(km, "km") # vein >= 2.0 requires units
+  as.numeric(emis_det(po = po, cc = cc, eu = cate, km = km))
 }
 
-# multiply each age column k of `veh` by efdet[k]; returns a copy, so `veh`
-# itself is never modified inside the pollutant loop
 apply_det <- function(veh, efdet) {
-  if (all(efdet == 1)) {
+  if (length(efdet) == 1 && all(efdet == 1)) {
     return(veh)
   }
-  if (length(efdet) != ncol(veh)) {
-    stop("efdet needs one value per age column of veh")
+  stopifnot(length(efdet) == ncol(veh))
+  for (k in seq_len(ncol(veh))) {
+    veh[[k]] <- veh[[k]] * efdet[k]
   }
-  out <- veh
-  for (k in seq_len(ncol(veh))) out[[k]] <- veh[[k]] * efdet[k]
-  out
+  veh
+}
+
+co2_per_fc <- function(fuel) {
+  rhc <- ifelse(fuel == "D", 1.86, ifelse(fuel %in% c("LPG", "GLP"), 2.525, 1.80))
+  44.011 / (12.011 + 1.008 * rhc)
 }

@@ -14,7 +14,7 @@ tfs <- readRDS("config/tfs.rds")
 veh <- readRDS("config/fleet_age.rds")
 
 pol <- c("CO", "NMHC_EXHAUST_G", "NO", "NO2", "PM2.5")
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 factor_emi <- 365 / (nrow(tfs) / 24) # hourly to annual
 hours <- 8
 bg <- "white"

@@ -189,6 +189,14 @@ print(dtf[, c("fuel", "estimation_t", "consumption_t", "estimation_consumption")
 # calibrate k ####
 k_D <- as.numeric(1/dtf[fuel == "D"]$estimation_consumption)
 k_G <- as.numeric(1/dtf[fuel == "G"]$estimation_consumption)
+
+# optional calibration override for the iterative loop (2.1.0+)
+if (file.exists("config/k_override.rds")) {
+  ko <- readRDS("config/k_override.rds")
+  k_D <- as.numeric(ko[["D"]])
+  k_G <- as.numeric(ko[["G"]])
+}
+saveRDS(c(D = k_D, G = k_G), "config/k_last.rds")
 language <- "spanish" # english spanish portuguese
 net <- readRDS("network/net.rds")
 metadata <- readRDS("config/metadata.rds")
@@ -200,7 +208,12 @@ ispeed <- TRUE
 ps <- "ps"
 ffs <- "ffs"
 capacity <- "capacity"
+# Keep the base speed for both the fuel calibration and the emissions run.
+# Scaling traffic by k does not feed back into speed (documented limitation).
+speed0 <- speed
 source("scripts/traffic.R")
+speed <- speed0
+saveRDS(speed, "network/speed.rds")
 
 # re estimate fc ####
 file.remove("emi/FC.csv")

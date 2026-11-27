@@ -8,7 +8,11 @@ library(data.table) # faster data.frames
 
 # 1) Network ####
 print("Network")
-net <- st_read("network/net_sumo_v2.gpkg")
+# SUMO network of the DMQ (149 218 links). It is not in the repository: see
+# LEEME.md. network/synthetic_quito.gpkg has the same columns for a quick test.
+net_file <- "network/net_sumo_v2.gpkg"
+if (!file.exists(net_file)) stop(net_file, " not found: see LEEME.md")
+net <- st_read(net_file)
 #net <- net[1:100, ]
 crs <- 31986
 categories <- c(

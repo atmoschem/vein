@@ -10,7 +10,7 @@
 
 # defaults (override before source() if needed) ####
 if (!exists("language")) language <- "spanish" # portuguese english spanish
-if (!exists("year") || !is.numeric(get("year"))) year <- 2024
+if (!exists("year") || !is.numeric(get("year"))) year <- as.integer(Sys.getenv("QUITO_YEAR", "2024"))
 if (!exists("dir_grids")) dir_grids <- "post/grids"
 if (!exists("dir_nc")) dir_nc <- "post/nc"
 if (!exists("unit_out")) unit_out <- "g/(h*km^2)"
@@ -146,6 +146,8 @@ long_names <- c(
   "NO" = "nitric oxide",
   "NO2" = "nitrogen dioxide",
   "NOx" = "nitrogen oxides",
+  "N2O" = "nitrous oxide",
+  "NH3" = "ammonia",
   "NMHC" = "total non-methane hydrocarbons",
   "NMHC_EXHAUST_G" = "non-methane hydrocarbons, exhaust, gasoline",
   "NMHC_EXHAUST_D" = "non-methane hydrocarbons, exhaust, diesel",

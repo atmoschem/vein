@@ -12,7 +12,7 @@
 
 # defaults (override before source() if needed) ####
 if (!exists("language")) language <- "spanish" # portuguese english spanish
-if (!exists("year") || !is.numeric(get("year"))) year <- 2024
+if (!exists("year") || !is.numeric(get("year"))) year <- as.integer(Sys.getenv("QUITO_YEAR", "2024"))
 if (!exists("dir_images")) dir_images <- "images"
 if (!exists("dir_grids")) dir_grids <- "post/grids"
 if (!exists("dir_streets")) dir_streets <- "post/streets"

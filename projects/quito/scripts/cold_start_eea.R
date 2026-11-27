@@ -1,9 +1,6 @@
 
 suppressWarnings(file.remove("emi/cold.csv"))
 
-# det_factor() and apply_det()
-source("scripts/deterioration.R", encoding = "UTF-8")
-
 # Escapamento ####
 switch(language,
        "portuguese" = cat("Estimando emissões Cold Start\n"),
@@ -13,6 +10,11 @@ switch(language,
 
 
 # Cold Start ####
+
+# deterioration, CO2 from fuel consumption (det_factor, apply_det, co2_per_fc)
+source("scripts/deterioration.R", encoding = "UTF-8")
+# fuel correction table (vein >= 2.0: one row per vehpol and Euro class)
+source("scripts/fuel_correction.R", encoding = "UTF-8")
 
 metadata_cold <- metadata[metadata$fuel_eea_old %in% "G" &
                             metadata$v_eea_old %in% c("PC", "LCV"), ]
@@ -56,20 +58,24 @@ for (i in seq_along(metadata_cold$vehicles)) {
   
   for (j in seq_along(pol)) {
     
-    # local names that are not columns of fcorr (data.table scoping)
+    # local copies: inside fcorr[...] the names `veh` and `pol` are columns
     pj <- pol[j]
-    vj <- metadata_cold$v_eea_old_fuel[i]
-    f_fcorr <- fcorr[veh == vj & pol == pj]
+    vf <- metadata_cold$v_eea_old_fuel[i]
+    f_fcorr <- fcorr[vehpol == paste0(vf, ".", pj)]
     
-    # deterioration factor, one per age (scripts/deterioration.R)
+    # deterioration factor, applied per age column (scripts/deterioration.R)
     efdet <- det_factor(
-      p = pol[j],
-      family = metadata_cold$family[i],
-      fuel = metadata_cold$fuel_eea_old[i],
+      pol = pj,
       cc = metadata_cold$cc_eea_old[i],
-      eu = cate[1:ncol(veh)],
-      km = cumsum(mileage[[metadata_cold$vehicles[i]]])[1:ncol(veh)]
+      cate = cate[1:ncol(veh)],
+      km = cumsum(mileage[[metadata_cold$vehicles[i]]]),
+      apply = metadata_cold$v_eea_old[i] %in% det_veh &
+        metadata_cold$fuel_eea_old[i] %in% det_fuel
     )
+    
+    # CO2 by carbon balance from fuel consumption
+    p_ef <- if (pj == "CO2") "FC" else pj
+    k_ef <- if (pj == "CO2") co2_per_fc(metadata_cold$fuel_eea_old[i]) else 1
     
     cat(pol[j], " ")
     
@@ -81,22 +87,23 @@ for (i in seq_along(metadata_cold$vehicles)) {
       ef_ldv_speed(v = metadata_cold$v_eea_old[i],
                        t = metadata_cold$t_eea_old[i],
                        cc = metadata_cold$cc_eea_old[i],
-                       f = if(metadata_cold$fuel_eea_old[i] == "LPG" & pol[j] == "PM") "G" else  metadata_cold$fuel_eea_old[i],  
-                       p = pol[j],
+                       f = if(metadata_cold$fuel_eea_old[i] == "LPG" & pj == "PM") "G" else  metadata_cold$fuel_eea_old[i],  
+                       p = p_ef,
                        eu = cate[eu],
+                       k = k_ef,
                        # speed = Speed(metadata$speed[i]),
                        fcorr = if(nrow(f_fcorr) == 0) rep(1, 8) else f_fcorr$value)
       })
-    # applied across the age columns; `veh` itself is not modified
     veh_j <- apply_det(veh, efdet)
     
-    # cold/hot ratios exist for NOx and HC: NO and NO2 use the NOx ratio,
-    # NMHC the HC ratio (the hot EF above is already pollutant specific)
+    # cold/hot ratios exist for NOx, HC and FC: NO and NO2 use the NOx ratio,
+    # NMHC the HC ratio and CO2 the FC ratio (the hot EF above is already
+    # pollutant specific)
     poly <- ifelse(
-      pol[j] %in% c("NO", "NO2"), "NOx",
+      pj %in% c("NO", "NO2"), "NOx",
       ifelse(
-        pol[j] %in% c("NMHC"), "HC",
-        pol[j]
+        pj %in% c("NMHC"), "HC",
+        ifelse(pj == "CO2", "FC", pj)
       ))
     
     

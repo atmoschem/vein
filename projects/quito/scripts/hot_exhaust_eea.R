@@ -1,8 +1,5 @@
 suppressWarnings(file.remove("emi/exhaust.csv"))
 
-# det_factor() and apply_det()
-source("scripts/deterioration.R", encoding = "UTF-8")
-
 
 # Escapamento ####
 switch(language,
@@ -14,42 +11,14 @@ metadata_original <- metadata
   metadata <- metadata[!metadata$fuel %in% remove_fuel, ]
 
 # fuel correction ####
-euros <- c("PRE", "I", "II", "III", "IV", "V", "VI", "VIc") 
-
-fc <- as.list(fuel_spec$value)
-names(fc) <- paste0(fuel_spec$fuel, "_", fuel_spec$parameter)
-
-fuel_corr(
-  euro = euros, 
-  g = c(e100 = fc$G_e100, 
-        aro = fc$G_aro, 
-        o2 = fc$G_o2, 
-        e150 = fc$G_e150, 
-        olefin = fc$G_olefin, 
-        s = fc$G_s),
-  d = c(den = fc$D_den,
-        pah = fc$D_pah,
-        cn = fc$D_cn,
-        t95 = fc$D_t95,
-        s = fc$D_s)
-  
-) -> fcorr
-
-names(fcorr)[3:4] <- c("veh", "pol")
-cov1 <- fcorr[pol == "COV"]
-cov1$pol <- "HC"
-cov2 <- fcorr[pol == "COV"]
-cov2$pol <- "NMHC"
-no1 <- fcorr[pol == "NOx"]
-no1$pol <- "NO"
-no2 <- fcorr[pol == "NOx"]
-no2$pol <- "NO2"
-
-fcorr <- rbind(fcorr, cov1, cov2, no1, no2)
+source("scripts/fuel_correction.R", encoding = "UTF-8")
 
 metadata$v_eea_old_fuel <- ifelse(metadata$v_eea_old %in% c("PC", "LCV", "Motorcycle"),
                                   paste0("LDV", metadata$fuel_eea_old),
                                   "HDV")
+
+# deterioration, CO2 from fuel consumption (det_factor, apply_det, co2_per_fc)
+source("scripts/deterioration.R", encoding = "UTF-8")
 
 # Hot Exhaust ####
 
@@ -71,24 +40,25 @@ for (i in seq_along(metadata$vehicles)) {
   for (j in seq_along(pol)) {
     cat(pol[j], " ")
     
-    # local names that are not columns of fcorr (data.table scoping)
+    # local copies: inside fcorr[...] the names `veh` and `pol` are columns
     pj <- pol[j]
-    vj <- metadata$v_eea_old_fuel[i]
-    f_fcorr <- fcorr[veh == vj & pol == pj]
+    vf <- metadata$v_eea_old_fuel[i]
+    f_fcorr <- fcorr[vehpol == paste0(vf, ".", pj)]
     
-    
-    # deterioration factor, one per age (scripts/deterioration.R)
+    # deterioration factor, applied per age column (scripts/deterioration.R)
     efdet <- det_factor(
-      p = pol[j],
-      family = metadata$family[i],
-      fuel = metadata$fuel_eea_old[i],
+      pol = pj,
       cc = metadata$cc_eea_old[i],
-      eu = cate[1:ncol(veh)],
-      km = cumsum(mileage[[metadata$vehicles[i]]])[1:ncol(veh)]
+      cate = cate[1:ncol(veh)],
+      km = cumsum(mileage[[metadata$vehicles[i]]]),
+      apply = metadata$v_eea_old[i] %in% det_veh &
+        metadata$fuel_eea_old[i] %in% det_fuel
     )
-    # applied across the age columns; `veh` itself is not modified
     veh_j <- apply_det(veh, efdet)
     
+    # CO2 by carbon balance from fuel consumption
+    p_ef <- if (pj == "CO2") "FC" else pj
+    k_ef <- if (pj == "CO2") co2_per_fc(metadata$fuel_eea_old[i]) else 1
     
     if(metadata$v_eea_old[i] %in% c("PC", "LCV", "Motorcycle")) {
       
@@ -96,15 +66,16 @@ for (i in seq_along(metadata$vehicles)) {
         ef_ldv_speed(v = metadata$v_eea_old[i],
                          t = metadata$t_eea_old[i],
                          cc = metadata$cc_eea_old[i],
-                         f = if(metadata$fuel_eea_old[i] == "LPG" & pol[j] == "PM") "G" else  metadata$fuel_eea_old[i],  
-                         p = pol[j],
+                         f = if(metadata$fuel_eea_old[i] == "LPG" & pj == "PM") "G" else  metadata$fuel_eea_old[i],  
+                         p = p_ef,
                          eu = cate[eu],
+                         k = k_ef,
                          # speed = Speed(metadata$speed[i]),
                          fcorr = if(nrow(f_fcorr) == 0) rep(1, 8) else f_fcorr$value)
       })
       
       # LPG has no PM exhaust: zero the speed functions (ef is a list of functions)
-      if(metadata$fuel_eea_old[i] == "LPG" & pol[j] == "PM") {
+      if(metadata$fuel_eea_old[i] == "LPG" & pj == "PM") {
         ef <- lapply(ef, function(f) function(V) 0 * f(V))
       }
       
@@ -116,7 +87,8 @@ for (i in seq_along(metadata$vehicles)) {
                          eu = cate[eu],
                          gr = 0,
                          l = 0.5,
-                         p = pol[j],
+                         p = p_ef,
+                         k = k_ef,
                          # speed = Speed(metadata$speed[i]), 
                          fcorr = if(nrow(f_fcorr) == 0) rep(1, 8) else f_fcorr$value)
       })
@@ -143,6 +115,7 @@ for (i in seq_along(metadata$vehicles)) {
       speed = speed, 
       agemax = 40, 
       profile = tfs[[metadata$vehicles[i]]], 
+      nt = nt,
       verbose = verbose
     )
     

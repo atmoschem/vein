@@ -14,7 +14,7 @@ metadata <- readRDS("config/metadata.rds")
 categories <- c("pc", "lcv", "trucks", "bus", "mc") # in network/net.gpkg
 veh <- readRDS("config/fleet_age.rds")
 verbose <- FALSE
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 theme <- "black" # dark clean ink
 k_D <- 1
 k_G <- 1

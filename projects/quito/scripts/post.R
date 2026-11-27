@@ -25,29 +25,33 @@ switch(
   "spanish" = message("\nAgregando emisiones por categoria...\n")
 )
 
+# Summary tables: exhaust PM is all < 2.5 um, so it is PM2.5 (pollutant "PM")
+# and also PM10. post/DF/emissions.* keeps it once, as "PM".
+dts <- rbind(dt, copy(dt[pollutant == "PM" & type_emi == "Exhaust"])[, pollutant := "PM10"])
 
-dt0 <- dt[, round(sum(t) * factor_emi, 2), by = .(pollutant)]
+dt0 <- dts[, round(sum(t) * factor_emi, 2), by = .(pollutant)]
 print(dt0)
 
 
 # emissoes by veh
-dt1 <- dt[, sum(t), by = .(pollutant, veh)]
+dt1 <- dts[, sum(t), by = .(pollutant, veh)]
 df1 <- dcast.data.table(data = dt1, formula = pollutant ~ veh)
 saveRDS(df1, "post/DF/emissions_by_veh.rds")
 dir.create("csv")
 data.table::fwrite(df1, "csv/emissions_by_veh.csv", row.names = FALSE)
 
 # emissoes by fuel
-dt2 <- dt[, sum(t), by = .(pollutant, fuel)]
+dt2 <- dts[, sum(t), by = .(pollutant, fuel)]
 df2 <- dcast.data.table(data = dt2, formula = pollutant ~ fuel)
 saveRDS(df2, "post/DF/emissions_by_fuel.rds")
 data.table::fwrite(df2, "csv/emissions_by_fuel.csv", row.names = FALSE)
 
 # emissoes by age
-dt3 <- dt[, sum(t), by = .(pollutant, age)]
+dt3 <- dts[, sum(t), by = .(pollutant, age)]
 df3 <- dcast.data.table(data = dt3, formula = pollutant ~ age)
 saveRDS(df3, "post/DF/emissions_by_age.rds")
 data.table::fwrite(df3, "csv/emissions_by_age.csv", row.names = FALSE)
+rm(dts)
 
 
 # streets  ####
@@ -59,7 +63,7 @@ switch(
   "spanish" = message("\nAgregando emisiones por calle...\n")
 )
 
-dtxx <- function(x, tfs, rmf = FALSE) {
+dtxx <- function(x, tfs, rmf = FALSE, nlink = nrow(net)) {
   dt <- rbindlist(lapply(seq_along(x), function(i) {
     df <- fread(x[i])
     # print(x[i])
@@ -67,7 +71,9 @@ dtxx <- function(x, tfs, rmf = FALSE) {
     if (rmf) {
       df$fuel <- NULL
     }
-    df$id <- 1:nrow(df)
+    # WEAR_*.csv has two blocks of links (tyre, then brake), each in link
+    # order: number rows by link so both blocks add to the same link
+    df$id <- (seq_len(nrow(df)) - 1) %% nlink + 1
     df
   }))
 
@@ -184,7 +190,7 @@ for (gp in ghg_pols) {
 }
 
 # NMHC
-x <- list.files(path = "emi/", pattern = "NMHC", recursive = T, full.names = T)
+x <- list.files(path = "emi/", pattern = "NMHC\\.csv$", recursive = T, full.names = T)
 dt <- rbindlist(lapply(seq_along(x), function(i) {
   df <- fread(x[i])
   df$id <- 1:nrow(df)
@@ -215,7 +221,7 @@ for (i in seq_along(ln)) {
 }
 
 # EVAP
-x <- list.files(path = "emi/", pattern = "EVAP", recursive = T, full.names = T)
+x <- list.files(path = "emi/", pattern = "EVAP.*\\.csv$", recursive = T, full.names = T)
 dt <- rbindlist(lapply(seq_along(x), function(i) {
   df <- fread(x[i])
   df$id <- 1:nrow(df)

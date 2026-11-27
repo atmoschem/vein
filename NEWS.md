@@ -3,6 +3,18 @@ NEWS
 
 ### Development version
 
+- `projects/quito` now has the scripts of the Quito on-road inventory for 2024
+  and 2025, and reproduces its published totals with vein 2.1.0. The year comes
+  from the `QUITO_YEAR` environment variable, `run_inventory.R` runs steps 01
+  to 11 and `scripts/validate.R` compares a run with the published totals.
+  `LEEME.md` lists the two inputs that are not in the repository (the SUMO
+  network and WRF domain 4) with their checksums. The exhaust scripts use the
+  vein 2.x fuel-correction table (`scripts/fuel_correction.R`) and apply
+  deterioration per age; CO2 comes from fuel consumption by carbon balance,
+  hot and cold. The fuel calibration keeps the base speed, and the summary
+  tables count exhaust PM in PM10 as well as in PM2.5. Taxis with their own
+  network flow are optional (`options(quito.taxi_network_flow = TRUE)`).
+  `config/georef_net_sumo.R` documents how the SUMO network was georeferenced.
 - MOVES functions aligned with movesr (https://github.com/atmoschem/movesr),
   the standalone R port of the MOVES rate engine whose
   `movesr_export_vein()` writes factor tables for any county, year, month,

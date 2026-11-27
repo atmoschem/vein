@@ -19,7 +19,7 @@ euro <- readRDS("config/euro.rds")
 tech <- readRDS("config/tech.rds")
 speed <- readRDS("network/speed.rds")
 verbose <- FALSE
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 remove_fuel <- c("ELEC", "HY")
 
 # fuel calibration with fuel consumption data

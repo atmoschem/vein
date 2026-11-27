@@ -2,7 +2,13 @@ suppressWarnings(file.remove("emi/paved_roads.csv"))
 
 # identicar nomes de grupos
 nveh <- names(veh)
-n_PC <- nveh[grep(pattern = "PC|TAXI", x = nveh)] # taxis are passenger cars
+n_PC <- nveh[grep(pattern = "PC", x = nveh)]
+# Taxis count in the daily traffic (ADT) and average weight only with
+# options(quito.taxi_network_flow = TRUE) (taxis with their own network flow).
+# The 2024-2025 inventory used PC types only here.
+if (isTRUE(getOption("quito.taxi_network_flow", FALSE))) {
+  n_PC <- nveh[grep(pattern = "PC|TAXI", x = nveh)]
+}
 n_LCV <- nveh[grep(pattern = "LCV", x = nveh)]
 n_TRUCKS <- nveh[grep(pattern = "TRUCKS", x = nveh)]
 n_BUS <- nveh[grep(pattern = "BUS", x = nveh)]

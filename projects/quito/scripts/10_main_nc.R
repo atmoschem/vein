@@ -9,7 +9,7 @@ library(data.table) # faster data.frames
 # NetCDF ####
 print("netcdf")
 language <- "spanish" # english spanish portuguese
-year <- 2024
+year <- as.integer(Sys.getenv("QUITO_YEAR", "2024")) # inventory year: 2024 or 2025
 source("scripts/nc.R", encoding = "UTF-8")
 rm(list = ls())
 gc()
