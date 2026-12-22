@@ -4,34 +4,58 @@
 \alias{make_grid}
 \title{Creates rectangular grid for emission allocation}
 \usage{
-make_grid(spobj, width, height = width, crs = 3857)
+make_grid(
+  spobj,
+  width,
+  height = width,
+  crs = 3857,
+  grid_name = NULL,
+  earth_radius = 6370000
+)
 }
 \arguments{
-\item{spobj}{A spatial object of class sp or sf.}
+\item{spobj}{A spatial object of class sp, sf, or bbox, or a character path
+to a CMAQ I/O API \code{GRIDDESC} file.}
 
-\item{width}{Width of grid cell. It is recommended to use projected values.}
+\item{width}{Width of grid cell. It is recommended to use projected values.
+Ignored when \code{spobj} is a \code{GRIDDESC} file path.}
 
-\item{height}{Height of grid cell.}
+\item{height}{Height of grid cell. Ignored when \code{spobj} is a
+\code{GRIDDESC} file path.}
 
 \item{crs}{coordinate reference system in numeric format from
-http://spatialreference.org/ to transform/project spatial data using sf::st_transform.
-When missing (default), the grid keeps the crs of `spobj`. When it is
-supplied, the grid is transformed to `crs`, e.g. 3857, Pseudo Mercator.}
+http://spatialreference.org/ to transform/project spatial data using
+sf::st_transform. When missing (default), the grid keeps the crs of
+\code{spobj} (or the native I/O API projection CRS for a \code{GRIDDESC}
+file). When it is supplied, the grid is transformed to \code{crs}, e.g.
+3857, Pseudo Mercator.}
+
+\item{grid_name}{Character name of the grid to read when \code{spobj} is a
+\code{GRIDDESC} file containing more than one grid. If \code{NULL} (default)
+and the file defines a single grid, that grid is selected automatically.}
+
+\item{earth_radius}{Numeric spherical Earth radius in metres used for a
+\code{GRIDDESC} projection. I/O API \code{GRIDDESC} files do not record the
+Earth model; the default \code{6370000} matches the WRF/MCIP sphere.}
 }
 \value{
-A grid of polygons class 'sf'
+A grid of polygons class 'sf'. For \code{GRIDDESC} inputs, columns \code{id},
+\code{col}, and \code{row} hold one-based I/O API indices ordered with columns
+varying fastest from the southernmost row northward.
 }
 \description{
-\code{make_grid} creates a sf grid of polygons. The spatial
-reference is taken from the spatial object.
+\code{make_grid} creates a sf grid of polygons. When \code{spobj} is a
+spatial object, the spatial reference is taken from that object. When
+\code{spobj} is a character path to a CMAQ I/O API \code{GRIDDESC} file, the
+grid is built directly from the grid description using the internal
+\code{cmaq_grid()} helper.
 }
 \examples{
 \dontrun{
 data(net)
 grid <- make_grid(net, width = 0.5/102.47) #500 mts
 plot(grid, axes = TRUE) #class sf
-# make grid now returns warnings for crs with form +init...
-#grid <- make_grid(net, width = 0.5/102.47) #500 mts
-
+# From a CMAQ I/O API GRIDDESC file
+g_cmaq <- make_grid("GRIDDESC", grid_name = "SE_3km")
 }
 }
